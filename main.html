@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Práctica de Inglés Técnico - Modo Desafío</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      .drop-zone {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 110px;
+        height: 1.8em;
+        border-bottom: 2px solid #3b82f6;
+        background-color: #eff6ff;
+        margin: 0 4px;
+        border-radius: 4px 4px 0 0;
+        transition: all 0.2s ease;
+        vertical-align: middle;
+        padding: 0 10px;
+        font-size: 0.95em;
+        cursor: pointer;
+      }
+      .drop-zone.over {
+        background-color: #dbeafe;
+        border-bottom-color: #2563eb;
+        transform: scale(1.05);
+      }
+      .drop-zone.filled {
+        background-color: #fff;
+        border-bottom-color: #3b82f6;
+        color: #1e40af;
+        font-weight: 600;
+      }
+      /* Colores de validación final */
+      .drop-zone.result-correct {
+        background-color: #dcfce7 !important;
+        border-bottom-color: #16a34a !important;
+        color: #166534 !important;
+      }
+      .drop-zone.result-incorrect {
+        background-color: #fee2e2 !important;
+        border-bottom-color: #dc2626 !important;
+        color: #991b1b !important;
+      }
+
+      .draggable-word {
+        cursor: grab;
+        user-select: none;
+        transition: all 0.2s ease;
+        border-radius: 4px;
+      }
+      .draggable-word:active {
+        cursor: grabbing;
+      }
+      .draggable-word.dragging {
+        opacity: 0.4;
+        transform: scale(0.9);
+      }
+      .hidden-word {
+        display: none;
+      }
+      .text-content {
+        line-height: 2.8;
+      }
+    </style>
+  </head>
+  <body class="bg-slate-100 min-h-screen p-4 md:p-8 font-sans">
+    <div
+      class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-200"
+    >
+      <!-- Encabezado -->
+      <div class="bg-indigo-900 p-6 text-white text-center">
+        <h1 class="text-2xl font-bold mb-2 uppercase tracking-tighter">
+          Práctica de Inglés Técnico
+        </h1>
+        <p class="text-indigo-200 text-sm">
+          Arrastra las palabras amarillas a los espacios vacíos. Haz clic en una
+          palabra colocada para quitarla.
+        </p>
+      </div>
+
+      <!-- Navegación de Ejercicios -->
+      <div
+        id="exercise-nav"
+        class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex justify-between items-center"
+      >
+        <button
+          id="prev-btn"
+          onclick="changeExercise(-1)"
+          class="flex items-center gap-2 text-slate-600 font-bold hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed"
+        >
+          <span>←</span> Anterior
+        </button>
+        <div class="text-center">
+          <span
+            id="exercise-title"
+            class="block font-bold text-slate-900 uppercase tracking-wider text-xs mb-1"
+            >Cargando...</span
+          >
+          <div class="flex gap-1 justify-center" id="dots-container"></div>
+        </div>
+        <button
+          id="next-btn"
+          onclick="changeExercise(1)"
+          class="flex items-center gap-2 text-slate-600 font-bold hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed"
+        >
+          Siguiente <span>→</span>
+        </button>
+      </div>
+
+      <!-- Banco de Palabras -->
+      <div
+        class="p-6 bg-yellow-50 border-b border-yellow-100 min-h-[100px] flex items-center justify-center"
+      >
+        <div id="word-bank" class="flex flex-wrap gap-3 justify-center">
+          <!-- Palabras generadas por JS -->
+        </div>
+      </div>
+
+      <!-- Área del Texto -->
+      <div
+        id="exercise-container"
+        class="p-8 md:p-12 text-slate-700 text-lg md:text-xl text-content text-justify"
+      >
+        <!-- Texto inyectado aquí -->
+      </div>
+
+      <!-- Footer / Estado -->
+      <div
+        class="bg-slate-50 p-6 flex flex-col md:flex-row justify-between items-center gap-4 border-t border-slate-200"
+      >
+        <div class="flex items-center gap-6">
+          <div class="flex flex-col">
+            <span
+              class="text-[10px] font-bold text-slate-400 uppercase tracking-widest"
+              >Espacios Completados</span
+            >
+            <div class="flex items-center gap-2">
+              <span id="filled-count" class="text-3xl font-black text-slate-800"
+                >0</span
+              >
+              <span class="text-slate-300 text-2xl">/</span>
+              <span id="total-count" class="text-3xl font-black text-slate-300"
+                >0</span
+              >
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-3">
+          <button
+            id="check-btn"
+            onclick="checkResults()"
+            class="hidden px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold transition-all shadow-lg shadow-indigo-100 active:scale-95"
+          >
+            Comprobar Resultados
+          </button>
+          <button
+            onclick="resetExercise()"
+            class="px-5 py-3 text-sm bg-white border border-slate-300 text-slate-500 hover:bg-slate-100 rounded-xl font-bold transition-colors"
+          >
+            Limpiar Nivel
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Resultados -->
+    <div
+      id="result-modal"
+      class="fixed inset-0 bg-slate-900/80 hidden flex items-center justify-center z-50 p-4 backdrop-blur-sm"
+    >
+      <div
+        class="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl"
+      >
+        <div
+          id="result-icon"
+          class="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 text-4xl"
+        ></div>
+        <h2 id="result-title" class="text-2xl font-bold text-slate-800 mb-2">
+          Tu Resultado
+        </h2>
+        <p
+          id="result-score"
+          class="text-5xl font-black text-indigo-600 my-4"
+        ></p>
+        <p id="result-msg" class="text-slate-600 mb-6"></p>
+        <button
+          id="modal-action-btn"
+          onclick="closeModal()"
+          class="w-full py-4 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold text-lg transition-all"
+        >
+          Ver Errores en el Texto
+        </button>
+      </div>
+    </div>
+
+    <script>
+      const exercises = [
+        {
+          id: 'ex1',
+          title: '1. Fractions Definition',
+          words: [
+            'called',
+            'denominator',
+            'determined',
+            'difference',
+            'different',
+            'fraction',
+            'numerators',
+            'operation',
+            'reducing',
+            'written',
+          ],
+          text: `From the definition of [[fraction]] it follows that the sum (or difference) of two fractions having the same [[denominator]] is another fraction with this denominator, the numerator of which is the sum (or [[difference]]) of the numerators of the given fractions. Two fractions having [[different]] denominators may be added or subtracted by first [[reducing]] them to fractions with the same denominator. Thus, to add $a/b$ and $c/d$, the LCM of $b$ and $d$, often [[called]] the least common denominator of the fractions, must be [[determined]]. It follows that there exist numbers $k$ and $l$ such that $kb = ld$, and both fractions can be [[written]] with this common denominator, so that the sum or difference of the fractions is obtained by the simple [[operation]] of adding or subtracting the new [[numerators]] and placing the value over the new denominator.`,
+        },
+        {
+          id: 'ex2',
+          title: '2. Algebraic Structures',
+          words: [
+            'addition',
+            'analysis',
+            'axioms',
+            'definitions',
+            'example',
+            'integer',
+            'number',
+            'operations',
+            'structure',
+            'sum',
+          ],
+          text: `An algebraic structure is a set with [[operations]] between its elements that follow certain rules. As an [[example]] of such a structure consider the integers and the operation '+.' What are the properties of this [[addition]]? Already in elementary school one learns that the [[sum]] $a + b$ of two integers $a$ and $b$ is another [[integer]]. Moreover, there is a [[number]] 0 such that $0 + a = a$ for every integer $a$, and for every integer $a$ there exists an integer $-a$ such that $(-a) + a = 0$. The [[analysis]] of the properties of such concrete examples leads to [[definitions]] of abstract concepts that are built on a few simple [[axioms]]. For the integers and the operation addition, this leads to the algebraic [[structure]] of a group.`,
+        },
+        {
+          id: 'ex3',
+          title: '3. Partial Differential Equations',
+          words: [
+            'equation',
+            'more',
+            'order',
+            'particular',
+            'physical',
+            'propagation',
+            'solution',
+            'substituted',
+            'used',
+            'variables',
+          ],
+          text: `A partial differential equation (or briefly a PDE) is a mathematical equation that involves two or [[more]] independent [[variables]], an unknown function (dependent on those), and partial derivatives of the unknown function with respect to the independent variables. The [[order]] of a partial differential equation is the order of the highest derivative involved. A [[solution]] (or a particular solution) to a partial differential equation is a function that solves the [[equation]] or, in other words, turns it into an identity when [[substituted]] into the equation. A solution is called general if it contains all particular solutions of the equation concerned. The term exact solution is often [[used]] for second- and higher-order nonlinear PDEs to denote a [[particular]] solution. Partial differential equations are used to mathematically formulate, and thus aid the solution of, [[physical]] and other problems involving functions of several variables, such as the [[propagation]] of heat or sound, fluid flow, elasticity, electrostatics, electrodynamics, etc.`,
+        },
+      ];
+
+      let currentIdx = 0;
+      let filledCount = 0;
+      let totalNeeded = 0;
+      let isChecked = false;
+
+      function loadExercise(index) {
+        const ex = exercises[index];
+        currentIdx = index;
+        filledCount = 0;
+        isChecked = false;
+
+        document.getElementById('exercise-title').textContent = ex.title;
+        document.getElementById('prev-btn').disabled = index === 0;
+        document.getElementById('next-btn').disabled =
+          index === exercises.length - 1;
+        document.getElementById('check-btn').classList.add('hidden');
+
+        const dots = document.getElementById('dots-container');
+        dots.innerHTML = '';
+        exercises.forEach((_, i) => {
+          const dot = document.createElement('div');
+          dot.className = `h-1.5 rounded-full transition-all ${i === index ? 'w-6 bg-indigo-900' : 'w-1.5 bg-slate-200'}`;
+          dots.appendChild(dot);
+        });
+
+        const container = document.getElementById('exercise-container');
+        let processedText = ex.text;
+        totalNeeded = ex.words.length;
+
+        let zoneCounter = 0;
+        ex.words.forEach((word) => {
+          // Escapamos los brackets para el regex pero usamos el tag [[word]] para localizar el hueco
+          const placeholder = `[[${word}]]`;
+          const zoneHtml = `<span class="drop-zone" data-answer="${word}" data-id="z-${zoneCounter++}" onclick="returnWord(this)"></span>`;
+          processedText = processedText.replace(placeholder, zoneHtml);
+        });
+        container.innerHTML = processedText;
+
+        const wordBank = document.getElementById('word-bank');
+        wordBank.innerHTML = '';
+        const shuffled = [...ex.words].sort(() => Math.random() - 0.5);
+        shuffled.forEach((word) => createDraggableWord(word));
+
+        setupZones();
+        updateProgress();
+      }
+
+      function createDraggableWord(word) {
+        const wordBank = document.getElementById('word-bank');
+        const div = document.createElement('div');
+        div.className =
+          'draggable-word bg-white border-2 border-yellow-400 px-4 py-1 shadow-sm font-bold text-slate-800 hover:border-yellow-500 hover:bg-yellow-50 transition-all';
+        div.textContent = word;
+        div.draggable = true;
+        div.id = `word-item-${word}`;
+
+        div.addEventListener('dragstart', (e) => {
+          if (isChecked) {
+            e.preventDefault();
+            return;
+          }
+          e.dataTransfer.setData('text/plain', word);
+          div.classList.add('dragging');
+        });
+        div.addEventListener('dragend', () => div.classList.remove('dragging'));
+
+        wordBank.appendChild(div);
+      }
+
+      function setupZones() {
+        const zones = document.querySelectorAll('.drop-zone');
+        zones.forEach((zone) => {
+          zone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (!isChecked && !zone.classList.contains('filled'))
+              zone.classList.add('over');
+          });
+          zone.addEventListener('dragleave', () =>
+            zone.classList.remove('over'),
+          );
+          zone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            zone.classList.remove('over');
+            if (isChecked || zone.classList.contains('filled')) return;
+
+            const droppedWord = e.dataTransfer.getData('text/plain');
+            if (droppedWord) handleWordPlacement(zone, droppedWord);
+          });
+        });
+      }
+
+      function handleWordPlacement(zone, word) {
+        zone.textContent = word;
+        zone.classList.add('filled');
+
+        // Ocultar una instancia de esa palabra en el banco
+        const wordItems = Array.from(
+          document.querySelectorAll(`[id="word-item-${word}"]`),
+        );
+        const availableItem = wordItems.find(
+          (item) => !item.classList.contains('hidden-word'),
+        );
+        if (availableItem) availableItem.classList.add('hidden-word');
+
+        filledCount++;
+        updateProgress();
+
+        if (filledCount === totalNeeded) {
+          document.getElementById('check-btn').classList.remove('hidden');
+        }
+      }
+
+      function returnWord(zone) {
+        if (isChecked || !zone.classList.contains('filled')) return;
+
+        const word = zone.textContent;
+        zone.textContent = '';
+        zone.classList.remove('filled');
+
+        // Mostrar una instancia de esa palabra en el banco
+        const hiddenItems = Array.from(
+          document.querySelectorAll(`[id="word-item-${word}"].hidden-word`),
+        );
+        if (hiddenItems.length > 0)
+          hiddenItems[0].classList.remove('hidden-word');
+
+        filledCount--;
+        updateProgress();
+        document.getElementById('check-btn').classList.add('hidden');
+      }
+
+      function checkResults() {
+        isChecked = true;
+        let correct = 0;
+        const zones = document.querySelectorAll('.drop-zone');
+
+        zones.forEach((zone) => {
+          const userWord = zone.textContent;
+          const correctWord = zone.dataset.answer;
+
+          if (userWord === correctWord) {
+            correct++;
+            zone.classList.add('result-correct');
+          } else {
+            zone.classList.add('result-incorrect');
+            zone.title = `Respuesta correcta: ${correctWord}`;
+          }
+        });
+
+        showModal(correct);
+        document.getElementById('check-btn').classList.add('hidden');
+      }
+
+      function updateProgress() {
+        document.getElementById('filled-count').textContent = filledCount;
+        document.getElementById('total-count').textContent = totalNeeded;
+      }
+
+      function showModal(score) {
+        const modal = document.getElementById('result-modal');
+        const icon = document.getElementById('result-icon');
+        const title = document.getElementById('result-title');
+        const scoreText = document.getElementById('result-score');
+        const msg = document.getElementById('result-msg');
+
+        scoreText.textContent = `${score} / ${totalNeeded}`;
+        const percentage = (score / totalNeeded) * 100;
+
+        if (percentage === 100) {
+          icon.innerHTML = '🎯';
+          icon.className =
+            'w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4 text-4xl';
+          title.textContent = '¡Perfecto!';
+          msg.textContent = 'Has demostrado un dominio total de los conceptos.';
+        } else if (percentage >= 70) {
+          icon.innerHTML = '👍';
+          icon.className =
+            'w-20 h-20 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4 text-4xl';
+          title.textContent = '¡Muy buen trabajo!';
+          msg.textContent =
+            'Casi lo logras. Revisa los huecos en rojo para aprender de los errores.';
+        } else {
+          icon.innerHTML = '📚';
+          icon.className =
+            'w-20 h-20 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center mx-auto mb-4 text-4xl';
+          title.textContent = 'A seguir practicando';
+          msg.textContent =
+            'Vuelve a leer el texto y revisa las definiciones técnicas.';
+        }
+
+        modal.classList.remove('hidden');
+      }
+
+      function closeModal() {
+        document.getElementById('result-modal').classList.add('hidden');
+      }
+
+      function changeExercise(step) {
+        const newIdx = currentIdx + step;
+        if (newIdx >= 0 && newIdx < exercises.length) {
+          loadExercise(newIdx);
+        }
+      }
+
+      function resetExercise() {
+        loadExercise(currentIdx);
+      }
+
+      window.onload = () => loadExercise(0);
+    </script>
+  </body>
+</html>
